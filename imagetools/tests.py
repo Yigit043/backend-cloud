@@ -41,3 +41,31 @@ class ResolutionTests(SimpleTestCase):
         response = self.client.get("/version")
         self.assertEqual(response.status_code, 200)
         self.assertIn("version", response.json())
+
+
+class GrayscaleTests(SimpleTestCase):
+    def test_grayscale_returns_gray_png_of_same_size(self):
+        response = self.client.post(
+            "/convert/grayscale", {"image": png_base64(32, 16)}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual((data["width"], data["height"]), (32, 16))
+        gray = Image.open(io.BytesIO(base64.b64decode(data["image"])))
+        self.assertEqual(gray.mode, "L")
+        self.assertEqual(gray.size, (32, 16))
+
+    def test_grayscale_value_of_a_colored_pixel(self):
+        response = self.client.post(
+            "/convert/grayscale",
+            {"image": png_base64(4, 4, color=(255, 0, 0))},
+            content_type="application/json",
+        )
+        gray = Image.open(io.BytesIO(base64.b64decode(response.json()["image"])))
+        self.assertEqual(gray.getpixel((0, 0)), 76)  # 0.299 * 255
+
+    def test_invalid_image_returns_400(self):
+        response = self.client.post(
+            "/convert/grayscale", {"image": "???"}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 400)

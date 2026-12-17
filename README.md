@@ -11,6 +11,7 @@ Flutter app sends with its **colorize** button.
 | GET | `/` | – | service name, version, endpoints |
 | GET | `/version` | – | `{"version": "1.0.0"}` |
 | POST | `/get/resolution` | `{"image": "<base64 PNG>"}` (or a multipart file field `image`) | `{"width": 512, "height": 512, "mode": "RGB", "format": "PNG"}` |
+| POST | `/convert/grayscale` | `{"image": "<base64 PNG>"}` (or a multipart file field `image`) | `{"image": "<base64 grayscale PNG>", "width": 512, "height": 512, "mode": "L"}` |
 
 Base URL: `http://<VM-PUBLIC-IP>:8000`
 

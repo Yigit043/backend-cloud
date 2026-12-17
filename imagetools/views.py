@@ -1,8 +1,9 @@
 """Endpoints of backend server 2 (cloud VM).
 
-    GET  /                 service info
-    GET  /version          the deployed version, e.g. {"version": "1.0.0"}
-    POST /get/resolution   {"image": "<base64 PNG/JPEG>"} -> {"width": 512, "height": 512, ...}
+    GET  /                   service info
+    GET  /version            the deployed version, e.g. {"version": "1.1.0"}
+    POST /get/resolution     {"image": "<base64>"} -> {"width": 512, "height": 512, ...}
+    POST /convert/grayscale  {"image": "<base64>"} -> {"image": "<base64 gray PNG>", ...}
 
 The image can also be sent as a multipart file field called "image" (handy for curl).
 """
@@ -70,7 +71,7 @@ def info(request: HttpRequest) -> JsonResponse:
         {
             "service": "backend-cloud",
             "version": app_version(),
-            "endpoints": ["POST /get/resolution"],
+            "endpoints": ["POST /get/resolution", "POST /convert/grayscale"],
         }
     )
 
@@ -92,4 +93,27 @@ def get_resolution(request: HttpRequest) -> JsonResponse:
     logger.info("resolution request: %dx%d %s image", width, height, image.format)
     return JsonResponse(
         {"width": width, "height": height, "mode": image.mode, "format": image.format}
+    )
+
+
+@require_POST
+def convert_grayscale(request: HttpRequest) -> JsonResponse:
+    """Convert the received image to grayscale and send it back as a base64 PNG."""
+    try:
+        image = read_image(request)
+    except BadImageError as exc:
+        logger.warning("grayscale request rejected: %s", exc)
+        return JsonResponse({"error": str(exc)}, status=400)
+    gray = image.convert("L")  # L = one 8-bit channel: 0.299 R + 0.587 G + 0.114 B
+    buffer = io.BytesIO()
+    gray.save(buffer, format="PNG")
+    width, height = gray.size
+    logger.info("grayscale request: %dx%d %s image -> grayscale PNG", width, height, image.format)
+    return JsonResponse(
+        {
+            "image": base64.b64encode(buffer.getvalue()).decode(),
+            "width": width,
+            "height": height,
+            "mode": gray.mode,
+        }
     )
