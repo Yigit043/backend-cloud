@@ -1,0 +1,40 @@
+# CD: deploy the backend container to the cloud VM after a successful versioning run.
+# The VM pulls the latest main, builds the Docker image tagged with the VERSION file
+# and replaces the running container.
+name: CD Deploy to Cloud VM
+
+on:
+  workflow_run:
+    workflows: ["CI Semantic Versioning"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # allows a manual deploy from the Actions tab
+
+jobs:
+  deploy:
+    name: Deploy backend-cloud container
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build and run the new container on the VM over SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            set -e
+            if [ ! -d backend-cloud ]; then
+              git clone https://github.com/${{ github.repository }}.git backend-cloud
+            fi
+            cd backend-cloud
+            git fetch --tags origin
+            git checkout -f main
+            git reset --hard origin/main
+            VERSION=$(cat VERSION)
+            echo "Deploying backend-cloud $VERSION"
+            docker build -t backend-cloud:$VERSION -t backend-cloud:latest .
+            docker rm -f backend-cloud || true
+            docker run -d --name backend-cloud --restart unless-stopped \
+              -p 8000:8000 -e APP_VERSION=$VERSION backend-cloud:$VERSION
+            docker ps --filter name=backend-cloud

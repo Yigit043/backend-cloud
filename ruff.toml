@@ -1,0 +1,6 @@
+# Ruff settings (lint + format), checked by the CI Linting workflow.
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I"]
